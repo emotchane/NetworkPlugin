@@ -23,6 +23,8 @@ const (
 	SwitchModeSwitch	SwitchMode = "switch"
 	// MAC learning switch with a management socket (VLANs, port table, ...).
 	SwitchModeManaged	SwitchMode = "managed"
+	// Cable between two interfaces, without any switch: an end has no carrier when the other end is down.
+	SwitchModeCable		SwitchMode = "cable"
 )
 
 const (
@@ -76,9 +78,11 @@ func ParseSwitchMode(value string) (SwitchMode, error) {
 		return SwitchModeSwitch, nil
 	case SwitchModeManaged:
 		return SwitchModeManaged, nil
+	case SwitchModeCable:
+		return SwitchModeCable, nil
 	}
 
-	return "", fmt.Errorf("invalid switch mode %q (expected hub, switch or managed)", value)
+	return "", fmt.Errorf("invalid switch mode %q (expected hub, switch, managed or cable)", value)
 }
 
 func switchArgs(mode SwitchMode, ctlFilePath string, pidFilePath string, mgmtFilePath string) []string {

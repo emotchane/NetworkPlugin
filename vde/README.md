@@ -11,7 +11,7 @@ When Docker creates networks using the plugin, a new VDE switch process is creat
 ## Advantages
 - Forwards arbitrary L2 multicast frames (e.g., STP);
 - Behaves like a hub by default, each container on the LAN receives all the L2 frames;
-- Can also behave like a learning switch or like a managed switch with VLANs, see [Switch Modes](#switch-modes);
+- Can also behave like a learning switch, like a managed switch with VLANs or like a cable with link state, see [Switch Modes](#switch-modes);
 - Does not generate undesired noise (e.g., [IPv6 router solicitations](https://github.com/KatharaFramework/NetworkPlugin/issues/4));
 - You can use any L3 network, even the Docker default network.
 
@@ -34,13 +34,14 @@ To avoid assigning any IP subnet you **MUST** use `--ipam-driver=null` when crea
 
 ### Switch Modes
 
-The `kathara.switch.mode` driver option selects the behaviour of the VDE switch created for a network:
+The `kathara.switch.mode` driver option selects the behaviour of a network:
 
 | Mode | Behaviour |
 |------|-----------|
 | `hub` (default) | Each frame is sent to all the containers of the network. |
 | `switch` | The switch learns the MAC addresses and sends a frame only to its destination. It cannot be configured. |
 | `managed` | Learning switch with VLANs and a management socket. |
+| `cable` | Two containers joined as by a cable, see [Cable](#cable). |
 
 ```bash
 docker network create --driver=kathara/katharanp_vde:amd64 --ipam-driver=null -o kathara.switch.mode=switch l2net
@@ -49,6 +50,16 @@ docker network create --driver=kathara/katharanp_vde:amd64 --ipam-driver=null -o
 **NOTE**: a VDE switch which is not a hub only accepts the frames with an 802.1Q tag on the ports which are members of their VLAN. A VLAN trunk between two containers therefore needs a `hub` network, or a `managed` network whose ports are tagged members of the VLANs (`kathara.switch.tagged`); it does not cross a `switch` network.
 
 The plugin declares the modes it supports in its `KATHARA_SWITCH_MODES` environment variable (`docker plugin inspect -f '{{.Settings.Env}}' kathara/katharanp_vde:amd64`), so that a client can refuse a mode instead of silently getting a hub from an older version.
+
+#### Cable
+
+A `cable` network joins exactly two interfaces, and carries their link state: when one of them is set down, deleted, or when its container stops, the other one loses its carrier (`NO-CARRIER`) at once, as with a real cable. With the other modes an interface always keeps its carrier.
+
+```bash
+docker network create --driver=kathara/katharanp_vde:amd64 --ipam-driver=null -o kathara.switch.mode=cable l2net
+```
+
+There is no VDE switch behind it: a thread of the plugin copies the frames, of any size and with any VLAN tag, from one interface to the other. A third container is refused when it joins the network, and a physical interface cannot be attached to it.
 
 #### Ports of a Managed Switch
 

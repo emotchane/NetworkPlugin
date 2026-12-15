@@ -6,8 +6,8 @@
     "env": [
         {
             "name": "KATHARA_SWITCH_MODES",
-            "description": "Collision domain modes supported by this plugin (hub, switch, managed)",
-            "value": "hub,switch,managed"
+            "description": "Collision domain modes supported by this plugin (hub, switch, managed, cable)",
+            "value": "hub,switch,managed,cable"
         }
     ],
     "mounts": [

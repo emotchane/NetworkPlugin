@@ -12,6 +12,7 @@ func TestParseSwitchMode(t *testing.T) {
 		"switch":	SwitchModeSwitch,
 		"Managed":	SwitchModeManaged,
 		" managed ":	SwitchModeManaged,
+		"cable":	SwitchModeCable,
 	}
 	for value, expected := range cases {
 		mode, err := ParseSwitchMode(value)

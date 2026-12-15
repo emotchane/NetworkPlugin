@@ -35,6 +35,8 @@ type katharaEndpoint struct {
 	vlans katnplib.PortVlans
 	// Key of the switch port in the ports of the network, empty when the endpoint has no reserved port
 	portKey string
+	// End of the cable the endpoint is plugged in (cables)
+	cableEnd int
 }
 
 // A reserved port of a managed switch
@@ -47,7 +49,10 @@ type katharaPort struct {
 }
 
 type katharaNetwork struct {
+	// Name of the VDE switch, empty for a cable
 	switchName string
+	// The cable of a network in cable mode
+	cable      uintptr
 	mode       katnplib.SwitchMode
 	ports      map[string]*katharaPort
 	endpoints  map[string]*katharaEndpoint
@@ -143,13 +148,20 @@ func (k *KatharaNetworkPlugin) CreateNetwork(req *network.CreateNetworkRequest) 
 		return err
 	}
 
-	switchName, err := katnplib.CreateSwitch(req.NetworkID, mode)
+	var switchName string
+	var cable uintptr
+	if mode == katnplib.SwitchModeCable {
+		cable, err = katnplib.CreateCable(req.NetworkID)
+	} else {
+		switchName, err = katnplib.CreateSwitch(req.NetworkID, mode)
+	}
 	if err != nil {
 		return err
 	}
 
 	katharaNetwork := &katharaNetwork{
 		switchName: switchName,
+		cable:      cable,
 		mode:       mode,
 		ports:      make(map[string]*katharaPort),
 		endpoints:  make(map[string]*katharaEndpoint),
@@ -171,8 +183,9 @@ func (k *KatharaNetworkPlugin) DeleteNetwork(req *network.DeleteNetworkRequest) 
 		return nil
 	}
 
-	err := katnplib.DeleteSwitch(req.NetworkID)
-	if err != nil {
+	if katharaNetwork := k.networks[req.NetworkID]; katharaNetwork.mode == katnplib.SwitchModeCable {
+		katnplib.DeleteCable(katharaNetwork.cable)
+	} else if err := katnplib.DeleteSwitch(req.NetworkID); err != nil {
 		return err
 	}
 
@@ -234,6 +247,7 @@ func (k *KatharaNetworkPlugin) CreateEndpoint(req *network.CreateEndpointRequest
 		macAddress: parsedMac,
 		label:      stringOption(req.Options, PORT_LABEL_OPTION),
 		vlans:      vlans,
+		cableEnd:   katnplib.NoCableEnd,
 	}
 
 	k.networks[req.NetworkID].endpoints[req.EndpointID] = endpoint
@@ -331,14 +345,17 @@ func (k *KatharaNetworkPlugin) Join(req *network.JoinRequest) (*network.JoinResp
 		return nil, err
 	}
 
-	vdeThread, err := katnplib.JoinSwitch(katharaNetwork.switchName, tapIface, port, description)
+	if katharaNetwork.mode == katnplib.SwitchModeCable {
+		endpointInfo.cableEnd, err = katnplib.JoinCable(katharaNetwork.cable, tapIface, req.SandboxKey)
+	} else {
+		endpointInfo.vdeThread, err = katnplib.JoinSwitch(katharaNetwork.switchName, tapIface, port, description)
+	}
 	if err != nil {
 		katharaNetwork.releasePort(req.EndpointID, endpointInfo)
 		return nil, err
 	}
 
-	k.networks[req.NetworkID].endpoints[req.EndpointID].tapIface = tapIface
-	k.networks[req.NetworkID].endpoints[req.EndpointID].vdeThread = vdeThread
+	endpointInfo.tapIface = tapIface
 
 	resp := &network.JoinResponse{
 		InterfaceName: network.InterfaceName{
@@ -366,10 +383,16 @@ func (k *KatharaNetworkPlugin) Leave(req *network.LeaveRequest) error {
 		return types.ForbiddenErrorf("%s endpoint does not exist", req.NetworkID)
 	}
 
-	endpointInfo := k.networks[req.NetworkID].endpoints[req.EndpointID]
+	katharaNetwork := k.networks[req.NetworkID]
+	endpointInfo := katharaNetwork.endpoints[req.EndpointID]
 
-	katnplib.LeaveSwitch(endpointInfo.vdeThread)
-	k.networks[req.NetworkID].releasePort(req.EndpointID, endpointInfo)
+	if katharaNetwork.mode == katnplib.SwitchModeCable {
+		katnplib.LeaveCable(katharaNetwork.cable, endpointInfo.cableEnd)
+		endpointInfo.cableEnd = katnplib.NoCableEnd
+	} else {
+		katnplib.LeaveSwitch(endpointInfo.vdeThread)
+		katharaNetwork.releasePort(req.EndpointID, endpointInfo)
+	}
 
 	return nil
 }
