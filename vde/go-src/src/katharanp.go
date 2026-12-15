@@ -28,9 +28,7 @@ const (
 type katharaEndpoint struct {
 	macAddress  net.HardwareAddr
 	tapIface    string
-	tapIfaceIdx int
 	vdeThread   uintptr
-	ns          string
 	// Name given to the switch port (managed switches), usually `device:ethN`
 	label string
 	// VLANs declared for the switch port (managed switches)
@@ -327,7 +325,7 @@ func (k *KatharaNetworkPlugin) Join(req *network.JoinRequest) (*network.JoinResp
 		}
 	}
 
-	tapIface, tapIfaceIdx, err := katnplib.CreateTap(endpointInfo.macAddress)
+	tapIface, err := katnplib.CreateTap(endpointInfo.macAddress)
 	if err != nil {
 		katharaNetwork.releasePort(req.EndpointID, endpointInfo)
 		return nil, err
@@ -340,9 +338,7 @@ func (k *KatharaNetworkPlugin) Join(req *network.JoinRequest) (*network.JoinResp
 	}
 
 	k.networks[req.NetworkID].endpoints[req.EndpointID].tapIface = tapIface
-	k.networks[req.NetworkID].endpoints[req.EndpointID].tapIfaceIdx = tapIfaceIdx
 	k.networks[req.NetworkID].endpoints[req.EndpointID].vdeThread = vdeThread
-	k.networks[req.NetworkID].endpoints[req.EndpointID].ns = req.SandboxKey
 
 	resp := &network.JoinResponse{
 		InterfaceName: network.InterfaceName{
@@ -374,9 +370,6 @@ func (k *KatharaNetworkPlugin) Leave(req *network.LeaveRequest) error {
 
 	katnplib.LeaveSwitch(endpointInfo.vdeThread)
 	k.networks[req.NetworkID].releasePort(req.EndpointID, endpointInfo)
-	if err := katnplib.DeleteTap(endpointInfo.tapIface, endpointInfo.tapIfaceIdx, endpointInfo.ns); err != nil {
-		return err
-	}
 
 	return nil
 }

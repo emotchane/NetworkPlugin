@@ -27,7 +27,7 @@ func TestParseSwitchMode(t *testing.T) {
 
 func TestSwitchArgs(t *testing.T) {
 	cases := map[SwitchMode][]string{
-		SwitchModeHub:		{"-n", "65535", "-x", "-d", "-s", "ctl", "-p", "pid"},
+		SwitchModeHub:		{"-n", "1024", "-x", "-d", "-s", "ctl", "-p", "pid"},
 		SwitchModeSwitch:	{"-n", "65535", "-d", "-s", "ctl", "-p", "pid"},
 		SwitchModeManaged:	{"-n", "65535", "-d", "-s", "ctl", "-p", "pid", "-M", "mgmt"},
 	}

@@ -48,6 +48,13 @@ static int open_tap_fd(char *name) {
     return fd;
 }
 
+/* Delete the tap through its descriptor: a tap which is not persistent goes with it. This works in any
+ * network namespace, whatever the name and the index the interface has there. */
+static void delete_tap(int fd) {
+    ioctl(fd, TUNSETPERSIST, 0);
+    close(fd);
+}
+
 void *plug_vde(void *arg) {
     int tapfd = -1, sigfd = -1;
     VDECONN *conn = NULL;
@@ -98,7 +105,7 @@ void *plug_vde(void *arg) {
 
     terminate:
     vde_close(conn);
-    close(tapfd);
+    delete_tap(tapfd);
     close(sigfd);
     pthread_exit(NULL);
 
@@ -106,7 +113,7 @@ void *plug_vde(void *arg) {
     if (conn != NULL)
         vde_close(conn);
     if (tapfd != -1)
-        close(tapfd);
+        delete_tap(tapfd);
     tap_info->plugged = -1;
     pthread_mutex_unlock(&tap_info->mutex);
     pthread_exit(NULL);

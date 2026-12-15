@@ -29,6 +29,8 @@ const (
 	switchPrefix    	= "kt"
 	switchLen   		= 12
 	switchNumIfaces		= 65535
+	// A hub walks its whole port table for each frame: the speed depends on the size of the table
+	hubNumIfaces		= 1024
 )
 
 const (
@@ -82,7 +84,7 @@ func ParseSwitchMode(value string) (SwitchMode, error) {
 func switchArgs(mode SwitchMode, ctlFilePath string, pidFilePath string, mgmtFilePath string) []string {
 	args := []string{"-n", strconv.Itoa(switchNumIfaces)}
 	if mode == SwitchModeHub {
-		args = append(args, "-x")
+		args = []string{"-n", strconv.Itoa(hubNumIfaces), "-x"}
 	}
 	args = append(args, "-d", "-s", ctlFilePath, "-p", pidFilePath)
 	if mode == SwitchModeManaged {
@@ -203,6 +205,7 @@ func JoinSwitch(switchName string, interfaceName string, port int, descr string)
 	return vdeThread, nil
 }
 
+/* Unplug the interface from its switch and delete it, wherever it has been moved */
 func LeaveSwitch(vdeThread uintptr) {
 	C.vde_tap_unplug(C.uintptr_t(vdeThread));
 }

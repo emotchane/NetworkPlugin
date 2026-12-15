@@ -9,7 +9,6 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/vishvananda/netlink"
-	"github.com/containernetworking/plugins/pkg/ns"
 	"golang.org/x/sys/unix"
 )
 
@@ -74,7 +73,8 @@ func SetTapSpeed(tapIface string) (error) {
 	return nil
 }
 
-func CreateTap(macAddress net.HardwareAddr) (string, int, error) {
+/* Create a persistent tap in the current network namespace. Once it is plugged in a switch, it is deleted by LeaveSwitch */
+func CreateTap(macAddress net.HardwareAddr) (string, error) {
 	tapName := randomTapName()
 	
 	linkAttrs := netlink.NewLinkAttrs()
@@ -86,45 +86,13 @@ func CreateTap(macAddress net.HardwareAddr) (string, int, error) {
 		Flags: netlink.TUNTAP_NO_PI,
 		Mode: netlink.TUNTAP_MODE_TAP,
 	}); err != nil {
-		return "", -1, err
+		return "", err
 	}
 
-	iface, err := netlink.LinkByName(tapName)
+	err := SetTapSpeed(tapName)
 	if err != nil {
-		return "", -1, fmt.Errorf("failed to lookup %q: %v", tapName, err)
+		return "", fmt.Errorf("failed to set tap speed %q: %v", tapName, err)
 	}
 
-	err = SetTapSpeed(tapName)
-	if err != nil {
-		return "", -1, fmt.Errorf("failed to set tap speed %q: %v", tapName, err)
-	}
-
-	return tapName, iface.Attrs().Index, nil
-}
-
-func DeleteTap(tapIface string, tapIfaceIdx int, nsPath string) error {
-	netns, err := ns.GetNS(nsPath)
-	if err != nil {
-		return fmt.Errorf("failed to open netns %q: %v", nsPath, err)
-	}
-	defer netns.Close()
-
-	err = netns.Do(func(hostNS ns.NetNS) error {
-		iface, err := netlink.LinkByIndex(tapIfaceIdx)
-		if err != nil {
-			return fmt.Errorf("failed to lookup %q in %q: %v", tapIface, hostNS.Path(), err)
-		}
-
-		if err := netlink.LinkDel(iface); err != nil {
-			return err
-		}
-
-		return nil
-	})
-
-	if err != nil {
-		return err
-	}
-
-	return nil
+	return tapName, nil
 }
