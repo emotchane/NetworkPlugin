@@ -147,6 +147,14 @@ void *plug_vde(void *arg) {
 		    send(sockfd, buf, n, 0);
         }
 
+        /* The interface went down: poll reports the error of the socket at once, for ever, until it is read.
+         * The kernel attaches the socket to the interface again when it comes back up. */
+        if (pfd[1].revents & POLLERR) {
+            int error;
+            socklen_t error_len = sizeof(error);
+            getsockopt(sockfd, SOL_SOCKET, SO_ERROR, &error, &error_len);
+        }
+
         if (pfd[1].revents & POLLIN) {
             struct sockaddr_ll recv_addr;
 	        socklen_t fromlen = sizeof(recv_addr);
