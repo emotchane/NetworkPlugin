@@ -81,7 +81,14 @@ void *plug_vde(void *arg) {
     struct pollfd pfd[] = {{vde_datafd(conn), POLLIN, 0},
                            {tapfd,            POLLIN, 0},
                            {sigfd,            POLLIN, 0}};
-    while (ppoll(pfd, 3, NULL, &mask) >= 0) {
+    while (1) {
+        if (ppoll(pfd, 3, NULL, &mask) < 0) {
+            /* A signal of the process handled on this thread (SIGCHLD for instance): the interface stays plugged */
+            if (errno == EINTR)
+                continue;
+            goto terminate;
+        }
+
         if (pfd[0].revents & POLLIN) {
             n = vde_recv(conn, buf, VDE_ETHBUFSIZE, 0);
             if (n == 0)
@@ -97,6 +104,10 @@ void *plug_vde(void *arg) {
 
             vde_send(conn, buf, n, 0);
         }
+
+        /* The interface was deleted, by its container for instance: poll would report it at once, for ever */
+        if (pfd[1].revents & POLLERR)
+            goto terminate;
 
         if (pfd[2].revents & POLLIN) {
             goto terminate;
