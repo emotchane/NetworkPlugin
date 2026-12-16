@@ -51,6 +51,8 @@ docker network create --driver=kathara/katharanp_vde:amd64 --ipam-driver=null -o
 
 The plugin declares the modes it supports in its `KATHARA_SWITCH_MODES` environment variable (`docker plugin inspect -f '{{.Settings.Env}}' kathara/katharanp_vde:amd64`), so that a client can refuse a mode instead of silently getting a hub from an older version.
 
+Its `KATHARA_PLUGIN_VERSION` environment variable is the version of the build, an integer raised at each published build (the builds before 3 have none), so that a client can tell an older build that has the same modes.
+
 #### Cable
 
 A `cable` network joins exactly two interfaces, and carries their link state: when one of them is set down, deleted, or when its container stops, the other one loses its carrier (`NO-CARRIER`) at once, as with a real cable. With the other modes an interface always keeps its carrier.
